@@ -1,0 +1,55 @@
+name: python-in-edu
+
+volumes:
+  pgdata:
+
+services:
+  db:
+    image: postgres:17.10
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: python_in_edu
+      POSTGRES_HOST_AUTH_METHOD: trust  # never do this in production!
+      POSTGRES_INITDB_ARGS: '--no-sync --set fsync=off --set full_page_writes=off'
+    healthcheck:
+      # TCP, to skip the socket-only server during first init
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "python_in_edu"]
+      interval: 1s
+      start_period: 10s
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      # settings.py forces STARTTLS when EMAIL_HOST is set
+      MP_SMTP_TLS_CERT: sans:mailpit
+      MP_SMTP_TLS_KEY: sans:mailpit
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  web:
+    build: .
+    image: python-in-edu:docker-compose
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # As on the Heroku dyno, minus FORCE_HTTPS
+      PORT: 8000
+      WEB_CONCURRENCY: 2
+      GUNICORN_CMD_ARGS: "--access-logfile -"
+      FORWARDED_ALLOW_IPS: "*"
+      DATABASE_URL: postgres://postgres@db:5432/python_in_edu
+      DJANGO_SECRET_KEY: insecure-local-development-key
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_HOST_USER: local
+      EMAIL_HOST_PASSWORD: local
+      DEFAULT_FROM_EMAIL: education@python.org
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
