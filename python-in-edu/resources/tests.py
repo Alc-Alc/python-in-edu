@@ -17,11 +17,11 @@ class BaseTestCase(TestCase):
 
     def create_resources(self):
         self.basic_resource_data = {
-            "title": "A Title", "url": "www.example.com", "submitter": self.user,
+            "title": "A Title", "url1": "www.example.com", "submitter": self.user,
             "status": choices.ResourceStatusChoices.PROPOSED,
             "resource_type": choices.ResourceTypeChoices.PLATFORM_APP,
             "audience": choices.AudienceChoices.K_THROUGH_12,
-            "language": "English", "requirements": "none", "license": "none"
+            "language": "English", "license": "none"
         }
         self.resource_a = Resource.objects.create(**self.basic_resource_data)
         self.resource_b = Resource.objects.create(**self.basic_resource_data)
