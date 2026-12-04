@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose build web
+      - run: docker compose up -d --wait db
+      - run: docker compose run --rm --no-deps web python manage.py check
+      - run: docker compose run --rm --no-deps web python manage.py makemigrations --check --dry-run
+      - run: docker compose run --rm --no-deps web python manage.py test -v2
+      # The tests use Django's test client; this checks gunicorn boots and WhiteNoise serves static files.
+      - run: docker compose up -d web
+      - run: curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null http://127.0.0.1:8000/
+      - run: curl --fail --silent --show-error -o /dev/null http://127.0.0.1:8000/static/css/python.css
+      - if: failure()
+        run: docker compose logs web
