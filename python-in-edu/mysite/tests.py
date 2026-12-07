@@ -2,7 +2,7 @@ import re
 
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from resources import choices
@@ -116,3 +116,12 @@ class PublicPagesTest(TestCase):
         for url in urls:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
+
+
+class HealthCheckTest(SimpleTestCase):
+
+    @override_settings(ALLOWED_HOSTS=["education.python.org"], SECURE_SSL_REDIRECT=True)
+    def test_answers_probe_from_unlisted_host_over_http(self):
+        """The platform probe uses the pod IP as Host over plain HTTP and must still get 200."""
+        response = self.client.get("/_health/", HTTP_HOST="10.0.0.1:8000")
+        self.assertEqual(response.status_code, 200)
