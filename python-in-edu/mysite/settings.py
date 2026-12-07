@@ -13,25 +13,42 @@ https://docs.djangoproject.com/en/3.1/ref/settings/
 from pathlib import Path
 import os
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+
+def env_bool(name, default):
+    value = os.environ.get(name, '').strip().lower()
+    if not value:
+        return default
+    if value in ('1', 'true', 'yes', 'on'):
+        return True
+    if value in ('0', 'false', 'no', 'off'):
+        return False
+    raise ImproperlyConfigured(f"{name} must be 1/true/yes/on or 0/false/no/off, not {value!r}.")
+
+
+def env_list(name):
+    return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/3.1/howto/deployment/checklist/
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY.")
 
-# SECURITY WARNING: keep the secret key used in production secret!
-if 'DJANGO_SECRET_KEY' in os.environ:  # running on heroku
-    SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
-else:
-    SECRET_KEY = 'o9ytrr4zhd-m92qt7$mb@3c0bg55s29x#0dje%(w9e^xmy)h-m'
+DEBUG = env_bool('DEBUG', False)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-if os.getenv('DEBUG'):
-    DEBUG = True
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-ALLOWED_HOSTS = ['python-in-edu.herokuapp.com', '127.0.0.1', 'education.python.org']
+if not DEBUG:
+    # A wildcard lets a forged Host header into password-reset and activation links.
+    if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured("Set DJANGO_ALLOWED_HOSTS to the site's host names, without '*'.")
+    if any('*' in origin or origin.startswith('http://') for origin in CSRF_TRUSTED_ORIGINS):
+        raise ImproperlyConfigured("DJANGO_CSRF_TRUSTED_ORIGINS must be https:// origins without '*'.")
 
 
 # Application definition
@@ -103,9 +120,12 @@ else:                             # running locally
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-if 'FORCE_HTTPS' in os.environ:  # running on heroku
+# On by default: behind a proxy, forgetting it would silently drop Secure cookies.
+if env_bool('FORCE_HTTPS', not DEBUG):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # Password validation
 # https://docs.djangoproject.com/en/3.1/ref/settings/#auth-password-validators
