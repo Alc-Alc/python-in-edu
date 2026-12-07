@@ -183,3 +183,36 @@ class ProfileUpdateTest(TestCase):
         self.assertCountEqual(profile.roles, [choices.UserRoleChoices.STUDENT, choices.UserRoleChoices.RESEARCHER])
         self.assertCountEqual(profile.populations, [choices.PopulationChoices.ADULT])
         self.assertTrue(profile.underrep)
+
+
+class ProfileDetailTest(TestCase):
+
+    def test_profile_page_shows_choice_labels(self):
+        """The profile page shows the selected roles and populations by label, not by code."""
+        user = User.objects.create_user("member", "member@example.com", "correct-horse-battery-9")
+        profile = user.profile
+        profile.roles = [choices.UserRoleChoices.STUDENT, choices.UserRoleChoices.RESEARCHER]
+        profile.populations = [choices.PopulationChoices.ADULT]
+        profile.save()
+
+        response = self.client.get(reverse('profile_detail', args=[user.username]))
+
+        self.assertContains(response, "<b>Roles</b>: Student, Researcher")
+        self.assertContains(response, "<b>Populations worked with</b>: Adult/Professional")
+
+
+class EditFormsTest(TestCase):
+
+    def test_edit_forms_show_saved_choices(self):
+        """The resource and profile edit forms open with the saved multi-select choices ticked."""
+        user = User.objects.create_user("member", "member@example.com", "correct-horse-battery-9")
+        resource = create_resource(user, devices=[choices.DeviceChoices.IPAD])
+        profile = user.profile
+        profile.roles = [choices.UserRoleChoices.STUDENT]
+        profile.save()
+        self.client.force_login(user)
+
+        page = self.client.get(reverse('resource_update', args=[resource.pk])).content.decode()
+        self.assertRegex(page, r'<input[^>]*value="IPD"[^>]*checked')
+        page = self.client.get(reverse('profile_update', args=[user.username])).content.decode()
+        self.assertRegex(page, r'<input[^>]*value="STD"[^>]*checked')

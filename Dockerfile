@@ -1,9 +1,6 @@
-FROM python:3.9.13-bullseye
+FROM python:3.14.10-slim-trixie
 
 ENV PYTHONUNBUFFERED=1
-
-# Same as Heroku's buildpack in production.
-RUN pip install --no-cache-dir pip==24.0 setuptools==69.2.0 wheel==0.43.0
 
 WORKDIR /code
 COPY requirements.txt /code/

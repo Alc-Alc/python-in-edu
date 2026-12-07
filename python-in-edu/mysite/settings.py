@@ -101,6 +101,8 @@ else:                             # running locally
         }
     }
 
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
 if 'FORCE_HTTPS' in os.environ:  # running on heroku
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True

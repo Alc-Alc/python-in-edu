@@ -2,7 +2,7 @@ import re
 
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from resources import choices
@@ -15,7 +15,7 @@ PASSWORD = "correct-horse-battery-9"
 class SignUpTest(TestCase):
 
     def test_activation_mail_activates_account(self):
-        """Signing up creates an inactive account and mails a link that activates it."""
+        """Signing up creates an inactive account and mails a link to a form that activates it."""
         response = self.client.post(reverse('django_registration_register'), {
             "username": "newcomer",
             "email": "newcomer@example.com",
@@ -27,8 +27,14 @@ class SignUpTest(TestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["newcomer@example.com"])
-        activation_path = re.search(r"/accounts/activate/\S+/", mail.outbox[0].body).group()
-        response = self.client.get(activation_path)
+        activation_url = re.search(r"/accounts/activate/\?activation_key=\S+", mail.outbox[0].body).group()
+        client = Client(enforce_csrf_checks=True)
+        page = client.get(activation_url).content.decode()
+        activation_key = re.search(r'name="activation_key" value="([^"]+)"', page).group(1)
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
+        response = client.post(
+            reverse('django_registration_activate'),
+            {"activation_key": activation_key, "csrfmiddlewaretoken": token})
         self.assertRedirects(response, reverse('django_registration_activation_complete'))
         self.assertTrue(User.objects.get(username="newcomer").is_active)
 
@@ -67,15 +73,18 @@ class PasswordResetTest(TestCase):
 
 class SignOutTest(TestCase):
 
-    def test_navbar_sign_out_link_logs_out(self):
-        """Following the navbar's Sign Out link the way a browser does ends the session."""
-        self.client.force_login(User.objects.create_user("member", "member@example.com", PASSWORD))
-        page = self.client.get(reverse('index')).content.decode()
-        href = re.search(r'href="([^"]+)"[^>]*>Sign Out<', page).group(1)
+    def test_navbar_sign_out_button_logs_out(self):
+        """Submitting the navbar's Sign Out form the way a browser does ends the session."""
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(User.objects.create_user("member", "member@example.com", PASSWORD))
+        page = client.get(reverse('index')).content.decode()
+        action, form = re.search(
+            r'<form[^>]*\baction="([^"]+)"[^>]*>((?:(?!</form>).)*Sign Out)', page, re.S).groups()
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', form).group(1)
 
-        response = self.client.get(href, follow=True)
+        response = client.post(action, {"csrfmiddlewaretoken": token})
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertNotIn("_auth_user_id", client.session)
 
 
 class PublicPagesTest(TestCase):
