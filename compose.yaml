@@ -22,11 +22,6 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.34.0
-    environment:
-      # settings.py forces STARTTLS when EMAIL_HOST is set
-      MP_SMTP_TLS_CERT: sans:mailpit
-      MP_SMTP_TLS_KEY: sans:mailpit
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
     ports:
       - "127.0.0.1:8025:8025"
 
@@ -43,11 +38,8 @@ services:
       FORWARDED_ALLOW_IPS: "*"
       DATABASE_URL: postgres://postgres@db:5432/python_in_edu
       DJANGO_SECRET_KEY: insecure-local-development-key
-      EMAIL_HOST: mailpit
-      EMAIL_PORT: 1025
-      EMAIL_HOST_USER: local
-      EMAIL_HOST_PASSWORD: local
-      DEFAULT_FROM_EMAIL: education@python.org
+      # Sends mail to mailpit; production uses mysite.settings
+      DJANGO_SETTINGS_MODULE: mysite.settings_local
     depends_on:
       db:
         condition: service_healthy
