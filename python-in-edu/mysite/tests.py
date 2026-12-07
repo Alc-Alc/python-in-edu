@@ -2,7 +2,7 @@ import re
 
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from resources import choices
@@ -67,15 +67,18 @@ class PasswordResetTest(TestCase):
 
 class SignOutTest(TestCase):
 
-    def test_navbar_sign_out_link_logs_out(self):
-        """Following the navbar's Sign Out link the way a browser does ends the session."""
-        self.client.force_login(User.objects.create_user("member", "member@example.com", PASSWORD))
-        page = self.client.get(reverse('index')).content.decode()
-        href = re.search(r'href="([^"]+)"[^>]*>Sign Out<', page).group(1)
+    def test_navbar_sign_out_button_logs_out(self):
+        """Submitting the navbar's Sign Out form the way a browser does ends the session."""
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(User.objects.create_user("member", "member@example.com", PASSWORD))
+        page = client.get(reverse('index')).content.decode()
+        action, form = re.search(
+            r'<form[^>]*\baction="([^"]+)"[^>]*>((?:(?!</form>).)*Sign Out)', page, re.S).groups()
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', form).group(1)
 
-        response = self.client.get(href, follow=True)
+        response = client.post(action, {"csrfmiddlewaretoken": token})
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertNotIn("_auth_user_id", client.session)
 
 
 class PublicPagesTest(TestCase):
