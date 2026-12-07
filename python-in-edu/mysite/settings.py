@@ -156,8 +156,6 @@ TIME_ZONE = 'UTC'
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 
@@ -195,3 +193,13 @@ else:
     DEFAULT_FROM_EMAIL = "example@example.com"
 
 SEND_MAIL = 'PY_IN_EDU_DONT_SEND_MAIL' not in os.environ
+
+# Root only: naming the django logger would silence runserver's request lines.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'level': 'WARNING'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+}
