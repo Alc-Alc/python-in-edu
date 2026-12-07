@@ -15,7 +15,7 @@ PASSWORD = "correct-horse-battery-9"
 class SignUpTest(TestCase):
 
     def test_activation_mail_activates_account(self):
-        """Signing up creates an inactive account and mails a link that activates it."""
+        """Signing up creates an inactive account and mails a link to a form that activates it."""
         response = self.client.post(reverse('django_registration_register'), {
             "username": "newcomer",
             "email": "newcomer@example.com",
@@ -27,8 +27,14 @@ class SignUpTest(TestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["newcomer@example.com"])
-        activation_path = re.search(r"/accounts/activate/\S+/", mail.outbox[0].body).group()
-        response = self.client.get(activation_path)
+        activation_url = re.search(r"/accounts/activate/\?activation_key=\S+", mail.outbox[0].body).group()
+        client = Client(enforce_csrf_checks=True)
+        page = client.get(activation_url).content.decode()
+        activation_key = re.search(r'name="activation_key" value="([^"]+)"', page).group(1)
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
+        response = client.post(
+            reverse('django_registration_activate'),
+            {"activation_key": activation_key, "csrfmiddlewaretoken": token})
         self.assertRedirects(response, reverse('django_registration_activation_complete'))
         self.assertTrue(User.objects.get(username="newcomer").is_active)
 
