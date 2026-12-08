@@ -2,6 +2,12 @@ name: python-in-edu
 
 volumes:
   pgdata:
+  # Like cabotage's socket directory
+  cabotage-sock:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: mode=1777
 
 services:
   db:
@@ -47,3 +53,43 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+
+  # --profile cabotage: the image as cabotage runs it
+  db-cabotage:
+    image: postgres:17.10
+    profiles: [cabotage]
+    environment:
+      POSTGRES_DB: python_in_edu
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "python_in_edu"]
+      interval: 1s
+      start_period: 10s
+
+  web-cabotage:
+    image: python-in-edu:docker-compose
+    profiles: [cabotage]
+    user: nobody
+    # As in Procfile
+    command: gunicorn -c gunicorn-cabotage.conf.py mysite.wsgi
+    environment:
+      DATABASE_URL: postgres://postgres@db-cabotage:5432/python_in_edu
+      DJANGO_SECRET_KEY: insecure-local-development-key
+      DJANGO_ALLOWED_HOSTS: python-in-edu.example
+      EMAIL_HOST: smtp.invalid
+      EMAIL_PORT: 587
+      EMAIL_HOST_USER: local
+      EMAIL_HOST_PASSWORD: local
+      DEFAULT_FROM_EMAIL: example@example.com
+    volumes:
+      - cabotage-sock:/var/run/cabotage
+    depends_on:
+      db-cabotage:
+        condition: service_healthy
+
+  # The socket is the only way in
+  curl:
+    image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+    profiles: [cabotage]
+    volumes:
+      - cabotage-sock:/var/run/cabotage
